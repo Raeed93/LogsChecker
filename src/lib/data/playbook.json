@@ -1,0 +1,248 @@
+{
+  "version": "1.0",
+  "severityLevels": {
+    "SEV-1": {
+      "label": "Critical",
+      "color": "red",
+      "acknowledgeSla": "5 mins",
+      "escalateSla": "15 mins",
+      "target": "Tier 2/3, Incident Commander, and On-Call Security Leadership"
+    },
+    "SEV-2": {
+      "label": "High",
+      "color": "orange",
+      "acknowledgeSla": "15 mins",
+      "escalateSla": "30 mins",
+      "target": "Tier 2 Incident Responder"
+    },
+    "SEV-3": {
+      "label": "Medium",
+      "color": "yellow",
+      "acknowledgeSla": "1 hour",
+      "escalateSla": "4 hours",
+      "target": "Asset Owner / Tier 2 if malicious intent confirmed"
+    },
+    "SEV-4": {
+      "label": "Low / Informational",
+      "color": "blue",
+      "acknowledgeSla": "24 hours",
+      "escalateSla": "None (Document & Close)",
+      "target": "No escalation required"
+    }
+  },
+  "automaticModifiers": [
+    {
+      "id": "privileged_account",
+      "rule": "Involves Domain Admin, Root, Cloud IAM Admin, service account, or VIP/executive user (+1 severity)."
+    },
+    {
+      "id": "crown_jewel_asset",
+      "rule": "Targets production database, identity provider, payment system, or backup server (+1 severity)."
+    },
+    {
+      "id": "multi_entity_blast_radius",
+      "rule": "Activity spans multiple hosts, applications, or user accounts in a short window (+1 severity)."
+    },
+    {
+      "id": "out_of_hours_no_ticket",
+      "rule": "Significant administrative or anomalous activity outside business hours with no approved change ticket (+1 severity)."
+    },
+    {
+      "id": "defense_evasion",
+      "rule": "EDR, MFA, firewall, or audit logging was disabled, cleared, or tampered with (+1 severity)."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "brute_force_password_spray",
+      "name": "Brute-Force & Password Spraying",
+      "defaultSeverity": "SEV-3",
+      "escalationTriggers": [
+        "Any successful login following rapid failed attempts (escalate to SEV-2 or SEV-1)",
+        "Targets administrative or VIP accounts",
+        "Originates from an internal IP address"
+      ],
+      "warningSigns": [
+        "Dozens or hundreds of failed logins in a short window",
+        "Failed logins across many accounts from one external IP or proxy",
+        "Successful login immediately after a wave of failures",
+        "Multiple simultaneous account lockouts"
+      ],
+      "nextSteps": [
+        "Verify whether any login attempt succeeded.",
+        "Check source IP reputation, ASN, and geolocation.",
+        "Block offending external IP at the perimeter if clearly malicious.",
+        "If any login succeeded: revoke active sessions, force out-of-band password reset, and escalate to Tier 2."
+      ]
+    },
+    {
+      "id": "impossible_travel_ato",
+      "name": "Impossible Travel & Suspicious Authentication",
+      "defaultSeverity": "SEV-2",
+      "escalationTriggers": [
+        "Privileged/admin account involved (SEV-1)",
+        "New MFA device enrolled or inbox forwarding rules created",
+        "Bulk file downloads or sensitive data access post-login"
+      ],
+      "warningSigns": [
+        "Logins from distant countries within an impossible timeframe",
+        "MFA prompt fatigue (repeated push denials followed by an approval)",
+        "New inbox forwarding rules or OAuth apps created right after login",
+        "Login from Tor exit node, residential proxy, or unknown cloud VPS"
+      ],
+      "nextSteps": [
+        "Rule out corporate VPN egress or known business travel.",
+        "Verify with the user out-of-band (phone call or in-person, not email).",
+        "Audit the 60 minutes following login for persistence changes.",
+        "If unauthorized: revoke tokens, disable account, and escalate to Tier 2."
+      ]
+    },
+    {
+      "id": "malware_ransomware",
+      "name": "Malware / Ransomware Execution",
+      "defaultSeverity": "SEV-2",
+      "escalationTriggers": [
+        "Quarantine failed or file executed (SEV-1)",
+        "Lateral movement via SMB, WMI, or SSH",
+        "Shadow copies/backups deleted or server/DC impacted"
+      ],
+      "warningSigns": [
+        "EDR flags trojan, ransomware binary, or credential stealer",
+        "Rapid mass file renaming or encryption",
+        "Shadow copy or backup deletion commands",
+        "Obfuscated PowerShell/Bash scripts running from temp folders",
+        "Antivirus or EDR agent disabled"
+      ],
+      "nextSteps": [
+        "Verify whether EDR successfully quarantined the file.",
+        "Isolate the host from the network if execution occurred or is uncertain.",
+        "Preserve volatile memory and logs; do not wipe or reboot the machine.",
+        "Escalate immediately to Tier 2 and Incident Response Lead."
+      ]
+    },
+    {
+      "id": "privilege_escalation",
+      "name": "Privilege Escalation & Unauthorized Admin Changes",
+      "defaultSeverity": "SEV-2",
+      "escalationTriggers": [
+        "No matching change ticket in production or identity systems (SEV-1)",
+        "Audit logs cleared or disabled",
+        "Performed by an unfamiliar or compromised account"
+      ],
+      "warningSigns": [
+        "Unexpected creation of local or cloud admin account",
+        "User added to Domain Admins, sudoers, or IAM Admin role",
+        "Audit logging cleared or turned off",
+        "Unscheduled privilege changes outside maintenance windows"
+      ],
+      "nextSteps": [
+        "Cross-check activity against IT change management tickets.",
+        "Identify the acting account, source IP, and host.",
+        "If unauthorized: escalate to Tier 2 / Incident Command immediately to revoke permissions.",
+        "Audit all actions taken by the elevated account since modification."
+      ]
+    },
+    {
+      "id": "data_exfiltration_outbound",
+      "name": "Suspicious Outbound Traffic & Potential Data Exfiltration",
+      "defaultSeverity": "SEV-2",
+      "escalationTriggers": [
+        "Source is a production database or sensitive file server (SEV-1)",
+        "Destination matches known C2 threat intelligence",
+        "Confirmed transfer of customer or proprietary data"
+      ],
+      "warningSigns": [
+        "Sudden spike in outbound egress bandwidth",
+        "Large archive files (.zip, .7z, .tar) created right before upload",
+        "Regular automated beaconing to an unknown external IP",
+        "Uploads to unsanctioned personal cloud or file-sharing sites"
+      ],
+      "nextSteps": [
+        "Identify source host, process, and destination domain/IP.",
+        "Confirm whether transfer is an authorized backup or business workflow.",
+        "Block malicious destinations and isolate sending host if unauthorized.",
+        "Escalate to Tier 2 and Incident Response Lead with netflow and process logs."
+      ]
+    },
+    {
+      "id": "web_application_attack",
+      "name": "Web Application Attacks (SQLi, XSS, Path Traversal)",
+      "defaultSeverity": "SEV-3",
+      "escalationTriggers": [
+        "Payload bypassed WAF and returned HTTP 200 (SEV-2 or SEV-1)",
+        "Database errors or stack traces exposed in response",
+        "Unauthorized file or webshell uploaded"
+      ],
+      "warningSigns": [
+        "Requests containing SQL syntax (UNION SELECT, OR 1=1), script tags, or ../ traversal",
+        "High volume of HTTP 400/403/500 errors from a single source IP",
+        "Unhandled SQL syntax or database errors in app logs",
+        "HTTP 200 OK with unusually large payload returned for an attack string"
+      ],
+      "nextSteps": [
+        "Correlate WAF and application logs to see if payloads were blocked or executed.",
+        "Inspect HTTP status codes and response sizes for data exposure.",
+        "If blocked with no backend impact: document as SEV-3/SEV-4 and monitor.",
+        "If any payload succeeded or triggered backend errors: escalate to Tier 2 and AppSec."
+      ]
+    },
+    {
+      "id": "phishing_interaction",
+      "name": "Phishing & Malicious Link/Attachment Interaction",
+      "defaultSeverity": "SEV-3",
+      "escalationTriggers": [
+        "User clicked link or opened attachment (SEV-2)",
+        "Credentials entered or malware executed (SEV-1)",
+        "Widespread delivery across multiple employees"
+      ],
+      "warningSigns": [
+        "DNS/proxy logs show visit to newly registered or lookalike domain",
+        "User opened macro-enabled document, archive, or script from email",
+        "Unusual login shortly after suspicious URL click"
+      ],
+      "nextSteps": [
+        "Confirm extent of user interaction (viewed, clicked, executed, or entered credentials).",
+        "Block sender domain, hosting IP, and landing URLs.",
+        "Purge matching phishing emails from all enterprise mailboxes.",
+        "If credentials were exposed: revoke sessions, reset password out-of-band, and escalate to Tier 2."
+      ]
+    },
+    {
+      "id": "service_availability_ddos",
+      "name": "Service Availability / DDoS (Network & Web Flood)",
+      "defaultSeverity": "SEV-3",
+      "escalationTriggers": [
+        "Partial outage (SEV-2) or full customer-facing production outage (SEV-1)",
+        "WAF/rate-limiting unable to absorb traffic",
+        "Suspected smokescreen hiding a concurrent intrusion"
+      ],
+      "warningSigns": [
+        "Massive inbound request spike from distributed IPs",
+        "Elevated connection timeouts and HTTP 502/503/504 errors",
+        "Load balancers failing health checks during traffic flood"
+      ],
+      "nextSteps": [
+        "Verify whether traffic is legitimate (release/marketing) or abusive.",
+        "Engage WAF rate-limiting and upstream DDoS mitigation.",
+        "Check security logs in parallel for a concealed intrusion.",
+        "Engage SRE/Infrastructure and escalate to Incident Commander if customer-facing services are down."
+      ]
+    },
+    {
+      "id": "benign_or_recon_noise",
+      "name": "Benign Activity / Blocked Reconnaissance Noise",
+      "defaultSeverity": "SEV-4",
+      "escalationTriggers": [
+        "Follow-on exploitation or internal access detected"
+      ],
+      "warningSigns": [
+        "Automated internet port scans blocked at perimeter firewall",
+        "Isolated user typo or benign monitoring traffic"
+      ],
+      "nextSteps": [
+        "Confirm no follow-on connections succeeded.",
+        "Document observation and close as benign/informational."
+      ]
+    }
+  ]
+}

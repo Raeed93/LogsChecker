@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# SvelteKit build & generated output
+.svelte-kit/
+build/
+.vercel/
+.netlify/
+
+# Logs & OS junk
+*.log
+.DS_Store
